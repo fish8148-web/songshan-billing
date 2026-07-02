@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, "PingFang TC", "Microsoft JhengHei", sans-serif;
+      background: #1f1e1d;
+      margin: 0;
+      padding: 16px;
+      color: #ECECEC;
+      color-scheme: dark;
+    }
+    h1 { font-size: 18px; margin: 0 0 4px; }
+    .sub { color: #A8A29E; font-size: 13px; margin-bottom: 12px; }
+    .local-note {
+      display: none;
+      background: #3a3220;
+      border: 1px solid #5c4f2a;
+      color: #f0d48a;
+      font-size: 13px;
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+    }
+    .tabs {
+      display: flex; gap: 6px; margin-bottom: 16px;
+      background: #262624; border-radius: 10px; padding: 4px;
+    }
+    .tab {
+      flex: 1; text-align: center; padding: 10px 4px;
+      border-radius: 8px; font-size: 14px; color: #A8A29E;
+      cursor: pointer; user-select: none;
+    }
+    .tab.active { background: #3a3937; color: #6fa8ea; font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,0.3); }
+    .tab-page { display: none; }
+    .tab-page.active { display: block; }
+    .card {
+      background: #262624;
+      border-radius: 10px;
+      padding: 16px;
+      margin-bottom: 16px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+    }
+    .card h2 { font-size: 15px; margin: 0 0 12px; }
+    label { display: block; font-size: 13px; color: #A8A29E; margin-bottom: 4px; }
+    input[type=date], input[type=month] {
+      width: 100%; padding: 8px; border: 1px solid #46443f; border-radius: 6px; font-size: 15px;
+      margin-bottom: 12px; background: #2f2e2c; color: #ECECEC;
+    }
+    .duration-group, .athlete-group {
+      display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px;
+    }
+    .pill {
+      position: relative;
+      padding: 10px 16px;
+      border-radius: 20px;
+      border: 1px solid #46443f;
+      background: #2f2e2c;
+      color: #ECECEC;
+      font-size: 14px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .pill.selected { background: #2d6cdf; color: #fff; border-color: #2d6cdf; }
+    .pill .del-x {
+      display: none;
+      position: absolute;
+      top: -7px; right: -7px;
+      width: 18px; height: 18px;
+      border-radius: 50%;
+      background: #d33;
+      color: #fff;
+      font-size: 12px;
+      line-height: 18px;
+      text-align: center;
+      cursor: pointer;
+    }
+    .athlete-group .pill:hover .del-x { display: block; }
+    .absence-row {
+      display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 13px;
+    }
+    .absence-row .absence-name { color: #A8A29E; white-space: nowrap; }
+    .absence-row input {
+      flex: 1; padding: 7px 8px; border: 1px solid #46443f; border-radius: 6px; font-size: 13px;
+      background: #2f2e2c; color: #ECECEC;
+    }
+    .cost-note { font-size: 13px; color: #9c9891; margin-bottom: 12px; }
+    button.primary {
+      width: 100%; padding: 12px; border: none; border-radius: 8px;
+      background: #2d6cdf; color: #fff; font-size: 15px; font-weight: 600; cursor: pointer;
+    }
+    button.primary:disabled { background: #35424f; color: #7c8a99; }
+    button.secondary {
+      width: 100%; padding: 10px; border: 1px solid #2d6cdf; border-radius: 8px;
+      background: transparent; color: #6fa8ea; font-size: 14px; cursor: pointer; margin-top: 8px;
+    }
+    .add-row { display: flex; gap: 8px; }
+    .add-row input { flex: 1; padding: 8px; border: 1px solid #46443f; border-radius: 6px; font-size: 14px; background: #2f2e2c; color: #ECECEC; }
+    .add-row button { padding: 8px 14px; border: 1px solid #55534d; border-radius: 6px; background: #3a3937; color: #ECECEC; font-size: 14px; cursor: pointer; }
+    .msg { font-size: 13px; margin-top: 8px; min-height: 18px; }
+    .msg.error { color: #ff8a8a; }
+    .msg.ok { color: #4caf7d; }
+
+    /* 歷史紀錄 */
+    .history-item {
+      border-bottom: 1px solid #3a3937;
+      padding: 10px 0;
+      font-size: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+    .history-item:last-child { border-bottom: none; }
+    .history-main { flex: 1; }
+    .history-date { font-weight: 600; }
+    .history-detail { color: #A8A29E; font-size: 13px; margin-top: 2px; }
+    .del-controls { display: flex; gap: 6px; flex-shrink: 0; }
+    .del-btn {
+      border: none; background: none; color: #ff8a8a; font-size: 12px; cursor: pointer;
+      padding: 4px; flex-shrink: 0;
+    }
+    .del-btn.confirm-btn {
+      color: #fff; background: #d33; border-radius: 5px; padding: 4px 10px; font-weight: 600;
+    }
+    .del-btn.cancel-btn { color: #9c9891; }
+    .empty-note { color: #85817a; font-size: 13px; }
+
+    /* 月結報表 */
+    #reportWrap { overflow-x: auto; }
+    #reportArea {
+      background: #fff;
+      padding: 36px 32px;
+      width: 620px;
+      color: #1f2733;
+    }
+    #reportArea .rpt-tag {
+      font-size: 11px; letter-spacing: 2px; color: #8a94a3;
+    }
+    #reportArea .rpt-title {
+      font-size: 24px; font-weight: 700; margin: 6px 0 4px; color: #1f2733;
+    }
+    #reportArea .rpt-sub { font-size: 13px; color: #8a94a3; }
+    #reportArea .rpt-bar {
+      width: 44px; height: 4px; background: #f0b429; border-radius: 2px; margin: 14px 0 20px;
+    }
+    #reportArea table {
+      width: 100%; border-collapse: separate; border-spacing: 0; font-size: 14px;
+    }
+    #reportArea th {
+      background: #2a3547; color: #fff; padding: 10px 8px;
+      text-align: center; font-weight: 600;
+    }
+    #reportArea th:first-child { text-align: left; border-radius: 8px 0 0 0; }
+    #reportArea th:last-child { border-radius: 0 8px 0 0; }
+    #reportArea td {
+      padding: 11px 8px; text-align: center; border-bottom: 1px solid #edf0f4;
+    }
+    #reportArea td:first-child { text-align: left; }
+    #reportArea tbody tr:nth-child(even) td { background: #f8f9fb; }
+    #reportArea .date-note { color: #9aa3b0; font-size: 12px; }
+    #reportArea .absent { color: #c8cdd5; }
+    #reportArea .absent-reason { font-size: 10px; color: #b7bec9; margin-top: 2px; }
+    #reportArea tr.total-row td {
+      background: #f0b429; color: #3a2b00; font-weight: 700; border-bottom: none;
+    }
+    #reportArea tr.total-row td:first-child { border-radius: 0 0 0 8px; }
+    #reportArea tr.total-row td:last-child { border-radius: 0 0 8px 0; }
+    #reportArea .rpt-cards { display: flex; gap: 10px; margin-top: 18px; }
+    #reportArea .rpt-card {
+      flex: 1; background: #f4f6f9; border-radius: 10px; padding: 12px 14px;
+    }
+    #reportArea .rpt-card-label { font-size: 13px; color: #5f6b7d; }
+    #reportArea .rpt-card-amount { font-size: 20px; font-weight: 700; color: #1f2733; margin-top: 2px; }
+    #reportArea .rpt-footer { font-size: 12px; color: #9aa3b0; text-align: right; margin-top: 16px; }
+  </style>
+</head>
+<body>
+  <h1>松山家商 肌力與體能訓練</h1>
+  <div class="sub">出席記錄 / 分帳結算</div>
+  <div class="local-note" id="localNote">
+    資料儲存在這台裝置的這個瀏覽器中。請固定用同一個瀏覽器開啟，並避免清除瀏覽資料，以免紀錄遺失。
+  </div>
+
+  <div class="tabs">
+    <div class="tab active" data-page="page-record">記錄訓練</div>
+    <div class="tab" data-page="page-manage">選手與紀錄</div>
+    <div class="tab" data-page="page-report">月結費用表</div>
+  </div>
+
+  <div class="tab-page active" id="page-record">
+  <div class="card">
+    <h2>記錄訓練</h2>
+    <label>日期</label>
+    <input type="date" id="sessionDate">
+
+    <label>課程長度</label>
+    <div class="duration-group">
+      <div class="pill" data-duration="60">60 分鐘 (1500元)</div>
+      <div class="pill" data-duration="90">90 分鐘 (2000元)</div>
+    </div>
+
+    <label>出席選手（可複選）</label>
+    <div class="athlete-group" id="athleteGroup"></div>
+
+    <div id="absenceReasons"></div>
+
+    <div class="cost-note" id="costNote"></div>
+
+    <button class="primary" id="submitBtn">送出記錄</button>
+    <div class="msg" id="submitMsg"></div>
+  </div>
+  </div>
+
+  <div class="tab-page" id="page-manage">
+  <div class="card">
+    <h2>新增選手</h2>
+    <div class="add-row">
+      <input type="text" id="newAthleteName" placeholder="輸入選手姓名">
+      <button id="addAthleteBtn">新增</button>
+    </div>
+    <div class="msg" id="addMsg"></div>
+  </div>
+
+  <div class="card">
+    <h2>查詢月份</h2>
+    <input type="month" id="monthPicker">
+  </div>
+
+  <div class="card">
+    <h2 id="historyTitle">上課歷史紀錄</h2>
+    <div id="historyList"></div>
+  </div>
+  </div>
+
+  <div class="tab-page" id="page-report">
+  <div class="card">
+    <h2>月結費用表</h2>
+    <label>選擇要輸出的月份</label>
+    <input type="month" id="reportMonthPicker">
+    <div id="reportWrap">
+      <div id="reportArea"></div>
+    </div>
+    <button class="secondary" id="downloadImgBtn">下載成圖片 (PNG)</button>
+    <div class="msg" id="reportMsg"></div>
+  </div>
+  </div>
+
+  <script>
+    let selectedDuration = null;
+    let selectedAthletes = new Set();
+    let currentReport = null;
+    let allAthletes = [];
+    let absenceReasons = {};
+    const DEFAULT_ATHLETES = ['睿煬', '秉紘', '嘉辰'];
+    const JUNE_SEED = [
+      { date: '2026-06-11', duration: 60, cost: 1500, perPerson: 1500, attendees: ['睿煬'], absences: {} },
+      { date: '2026-06-16', duration: 60, cost: 1500, perPerson: 750, attendees: ['睿煬', '秉紘'], absences: {} },
+      { date: '2026-06-18', duration: 60, cost: 1500, perPerson: 500, attendees: ['睿煬', '秉紘', '嘉辰'], absences: {} },
+      { date: '2026-06-25', duration: 60, cost: 1500, perPerson: 500, attendees: ['睿煬', '秉紘', '嘉辰'], absences: {} },
+      { date: '2026-06-27', duration: 90, cost: 2000, perPerson: 666, attendees: ['睿煬', '秉紘', '嘉辰'], absences: {} }
+    ];
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+      });
+    }
+    const IS_LOCAL = !(typeof google !== 'undefined' && google.script && google.script.run);
+
+    /* ===== 資料層 =====
+       部署在 Google Apps Script 上時走 Google Sheet；
+       直接在電腦上開這個檔案時（本機預覽模式）改用瀏覽器儲存，功能完全一樣 */
+    function gsCall(name) {
+      const args = Array.prototype.slice.call(arguments, 1);
+      return new Promise(function (resolve, reject) {
+        const runner = google.script.run
+          .withSuccessHandler(resolve)
+          .withFailureHandler(function (e) {
+            reject(new Error(e && e.message ? e.message : String(e)));
+          });
+        runner[name].apply(runner, args);
+      });
+    }
+
+    const LS_KEY = 'songshan_billing_v1';
+    function localLoad() {
+      let d = null;
+      try { d = JSON.parse(localStorage.getItem(LS_KEY)); } catch (e) { d = null; }
+      if (!d || !d.sessions) {
+        d = {
+          athletes: DEFAULT_ATHLETES.slice(),
+          sessions: JUNE_SEED.map(function (s, i) {
+            const copy = { row: 'seed-' + i };
+            Object.keys(s).forEach(function (k) { copy[k] = s[k]; });
+            return copy;
+          })
+        };
+        localSave(d);
+      }
+      return d;
+    }
+    function localSave(d) { localStorage.setItem(LS_KEY, JSON.stringify(d)); }
+
+    function localReport(yearMonth) {
+      const d = localLoad();
+      const sessions = d.sessions.filter(function (s) { return s.date.substring(0, 7) === yearMonth; });
+      sessions.sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+      const totals = {};
+      let totalCost = 0;
+      sessions.forEach(function (s) {
+        totalCost += s.cost;
+        s.attendees.forEach(function (n) { totals[n] = (totals[n] || 0) + s.perPerson; });
+      });
+      const athletes = d.athletes.filter(function (n) { return totals[n] != null; });
+      Object.keys(totals).forEach(function (n) { if (athletes.indexOf(n) === -1) athletes.push(n); });
+      return { yearMonth: yearMonth, sessions: sessions, athletes: athletes, totals: totals, totalCost: totalCost };
+    }
+
+    function todayParts() {
+      const now = new Date();
+      const pad = function (n) { return String(n).padStart(2, '0'); };
+      return {
+        date: now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate()),
+        yearMonth: now.getFullYear() + '-' + pad(now.getMonth() + 1)
+      };
+    }
+
+    const api = IS_LOCAL ? {
+      getInitData: function () {
+        const d = localLoad();
+        const t = todayParts();
+        return Promise.resolve({ athletes: d.athletes, report: localReport(t.yearMonth), today: t.date });
+      },
+      getMonthReport: function (ym) { return Promise.resolve(localReport(ym)); },
+      addAthlete: function (name) {
+        const d = localLoad();
+        if (d.athletes.indexOf(name) !== -1) return Promise.reject(new Error('這位選手已經存在'));
+        d.athletes.push(name);
+        localSave(d);
+        return Promise.resolve(d.athletes.slice());
+      },
+      deleteAthlete: function (name) {
+        const d = localLoad();
+        d.athletes = d.athletes.filter(function (n) { return n !== name; });
+        localSave(d);
+        return Promise.resolve(d.athletes.slice());
+      },
+      recordSession: function (dateStr, duration, attendees, absences) {
+        const d = localLoad();
+        const cost = Number(duration) === 90 ? 2000 : 1500;
+        d.sessions.push({
+          row: 'r' + Date.now(),
+          date: dateStr,
+          duration: Number(duration),
+          cost: cost,
+          perPerson: Math.floor(cost / attendees.length),
+          attendees: attendees,
+          absences: absences || {}
+        });
+        localSave(d);
+        return Promise.resolve(localReport(dateStr.substring(0, 7)));
+      },
+      deleteSession: function (row, ym) {
+        const d = localLoad();
+        d.sessions = d.sessions.filter(function (s) { return s.row !== row; });
+        localSave(d);
+        return Promise.resolve(localReport(ym));
+      }
+    } : {
+      getInitData: function () { return gsCall('getInitData'); },
+      getMonthReport: function (ym) { return gsCall('getMonthReport', ym); },
+      addAthlete: function (name) { return gsCall('addAthlete', name); },
+      deleteAthlete: function (name) { return gsCall('deleteAthlete', name); },
+      recordSession: function (dateStr, duration, attendees, absences) { return gsCall('recordSession', dateStr, duration, attendees, absences); },
+      deleteSession: function (row, ym) { return gsCall('deleteSession', row, ym); }
+    };
+
+    /* ===== 畫面 ===== */
+    function renderAthletePills(athletes) {
+      allAthletes = athletes.slice();
+      const group = document.getElementById('athleteGroup');
+      group.innerHTML = '';
+      athletes.forEach(function (name) {
+        const pill = document.createElement('div');
+        pill.className = 'pill' + (selectedAthletes.has(name) ? ' selected' : '');
+        pill.textContent = name;
+        pill.addEventListener('click', function () {
+          if (selectedAthletes.has(name)) {
+            selectedAthletes.delete(name);
+            pill.classList.remove('selected');
+          } else {
+            selectedAthletes.add(name);
+            pill.classList.add('selected');
+          }
+          updateCostNote();
+          renderAbsenceInputs();
+        });
+        const delX = document.createElement('span');
+        delX.className = 'del-x';
+        delX.textContent = '×';
+        delX.title = '刪除選手';
+        delX.addEventListener('click', function (e) {
+          e.stopPropagation();
+          if (!confirm('確定刪除選手「' + name + '」？過去的上課紀錄與費用表不受影響。')) return;
+          api.deleteAthlete(name)
+            .then(function (list) {
+              selectedAthletes.delete(name);
+              renderAthletePills(list);
+              updateCostNote();
+            })
+            .catch(function (err) { alert(err.message || String(err)); });
+        });
+        pill.appendChild(delX);
+        group.appendChild(pill);
+      });
+      renderAbsenceInputs();
+    }
+
+    // 至少選了一位出席、但還有人沒被選到時，在沒被選到的選手旁邊顯示缺席原因欄位（選填）
+    function renderAbsenceInputs() {
+      const container = document.getElementById('absenceReasons');
+      container.innerHTML = '';
+      const absentees = allAthletes.filter(function (n) { return !selectedAthletes.has(n); });
+      Object.keys(absenceReasons).forEach(function (n) {
+        if (absentees.indexOf(n) === -1) delete absenceReasons[n];
+      });
+      if (selectedAthletes.size === 0 || absentees.length === 0) return;
+      absentees.forEach(function (name) {
+        const row = document.createElement('div');
+        row.className = 'absence-row';
+        const label = document.createElement('span');
+        label.className = 'absence-name';
+        label.textContent = name + ' 缺席原因';
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.placeholder = '選填，例如：感冒、受傷、請假';
+        input.value = absenceReasons[name] || '';
+        input.addEventListener('input', function () { absenceReasons[name] = input.value; });
+        row.appendChild(label);
+        row.appendChild(input);
+        container.appendChild(row);
+      });
+    }
+
+    function updateCostNote() {
+      const note = document.getElementById('costNote');
+      if (!selectedDuration || selectedAthletes.size === 0) { note.textContent = ''; return; }
+      const cost = selectedDuration === '90' ? 2000 : 1500;
+      const per = Math.floor(cost / selectedAthletes.size);
+      note.textContent = '總費用 ' + cost + ' 元 ÷ ' + selectedAthletes.size + ' 人 = 每人 ' + per + ' 元';
+    }
+
+    function formatShortDate(dateStr) {
+      const parts = dateStr.split('-');
+      return parseInt(parts[1], 10) + '/' + parseInt(parts[2], 10);
+    }
+
+    function durationLabel(min) {
+      return Number(min) === 90 ? '90 分鐘' : '60 分鐘';
+    }
+
+    function fmtMoney(n) {
+      return Number(n).toLocaleString('zh-TW');
+    }
+
+    function weekdayLabel(dateStr) {
+      const d = new Date(dateStr + 'T00:00:00');
+      return ['日', '一', '二', '三', '四', '五', '六'][d.getDay()];
+    }
+
+    function renderHistory(report) {
+      document.getElementById('historyTitle').textContent = report.yearMonth + ' 上課歷史紀錄';
+      const list = document.getElementById('historyList');
+      list.innerHTML = '';
+      if (report.sessions.length === 0) {
+        list.innerHTML = '<div class="empty-note">這個月還沒有紀錄</div>';
+        return;
+      }
+      report.sessions.forEach(function (s) {
+        const item = document.createElement('div');
+        item.className = 'history-item';
+        const main = document.createElement('div');
+        main.className = 'history-main';
+        let detailHtml =
+          '<div class="history-date">' + escapeHtml(s.date) + '（' + durationLabel(s.duration) + '，' + s.cost + ' 元）</div>' +
+          '<div class="history-detail">出席：' + s.attendees.map(escapeHtml).join('、') + '　每人 ' + s.perPerson + ' 元</div>';
+        const absenceNames = s.absences ? Object.keys(s.absences) : [];
+        if (absenceNames.length > 0) {
+          detailHtml += '<div class="history-detail">缺席：' + absenceNames.map(function (n) {
+            return escapeHtml(n) + '（' + escapeHtml(s.absences[n]) + '）';
+          }).join('、') + '</div>';
+        }
+        main.innerHTML = detailHtml;
+        const controls = document.createElement('div');
+        controls.className = 'del-controls';
+
+        const del = document.createElement('button');
+        del.className = 'del-btn';
+        del.textContent = '刪除';
+
+        const confirmBtn = document.createElement('button');
+        confirmBtn.className = 'del-btn confirm-btn';
+        confirmBtn.textContent = '確定刪除';
+        confirmBtn.style.display = 'none';
+
+        const cancelBtn = document.createElement('button');
+        cancelBtn.className = 'del-btn cancel-btn';
+        cancelBtn.textContent = '取消';
+        cancelBtn.style.display = 'none';
+
+        del.addEventListener('click', function () {
+          del.style.display = 'none';
+          confirmBtn.style.display = '';
+          cancelBtn.style.display = '';
+        });
+        cancelBtn.addEventListener('click', function () {
+          del.style.display = '';
+          confirmBtn.style.display = 'none';
+          cancelBtn.style.display = 'none';
+        });
+        confirmBtn.addEventListener('click', function () {
+          api.deleteSession(s.row, report.yearMonth)
+            .then(applyReport)
+            .catch(function (err) { alert(err.message || String(err)); });
+        });
+
+        controls.appendChild(del);
+        controls.appendChild(confirmBtn);
+        controls.appendChild(cancelBtn);
+        item.appendChild(main);
+        item.appendChild(controls);
+        list.appendChild(item);
+      });
+    }
+
+    function renderReport(report) {
+      const area = document.getElementById('reportArea');
+      const parts = report.yearMonth.split('-');
+      const yearNum = parseInt(parts[0], 10);
+      const monthNum = parseInt(parts[1], 10);
+      if (report.sessions.length === 0) {
+        area.innerHTML = '<div class="empty-note" style="text-align:center">這個月還沒有紀錄</div>';
+        return;
+      }
+      const counts = {};
+      report.sessions.forEach(function (s) {
+        s.attendees.forEach(function (name) { counts[name] = (counts[name] || 0) + 1; });
+      });
+      const today = new Date();
+      const todayStr = today.getFullYear() + '/' +
+        String(today.getMonth() + 1).padStart(2, '0') + '/' +
+        String(today.getDate()).padStart(2, '0');
+
+      let html = '<div class="rpt-tag">松山家商 肌力與體能訓練</div>';
+      html += '<div class="rpt-title">' + monthNum + '月份 訓練費用表</div>';
+      html += '<div class="rpt-sub">' + yearNum + '年' + monthNum + '月 · 共 ' + report.sessions.length +
+        ' 堂 · 總費用 NT$' + fmtMoney(report.totalCost) + '</div>';
+      html += '<div class="rpt-bar"></div>';
+
+      html += '<table><thead><tr><th>日期</th><th>金額</th>';
+      report.athletes.forEach(function (name) { html += '<th>' + name + '</th>'; });
+      html += '</tr></thead><tbody>';
+      report.sessions.forEach(function (s) {
+        html += '<tr><td>' + formatShortDate(s.date) +
+          ' <span class="date-note">' + weekdayLabel(s.date) + ' · ' + durationLabel(s.duration) + '</span></td>' +
+          '<td>' + fmtMoney(s.cost) + '</td>';
+        report.athletes.forEach(function (name) {
+          if (s.attendees.indexOf(name) !== -1) {
+            html += '<td>' + fmtMoney(s.perPerson) + '</td>';
+          } else {
+            const reason = s.absences && s.absences[name];
+            html += '<td class="absent">–' +
+              (reason ? '<div class="absent-reason">' + escapeHtml(reason) + '</div>' : '') +
+              '</td>';
+          }
+        });
+        html += '</tr>';
+      });
+      html += '<tr class="total-row"><td>合計</td><td>' + fmtMoney(report.totalCost) + '</td>';
+      report.athletes.forEach(function (name) {
+        html += '<td>' + fmtMoney(report.totals[name] || 0) + '</td>';
+      });
+      html += '</tr></tbody></table>';
+
+      html += '<div class="rpt-cards">';
+      report.athletes.forEach(function (name) {
+        html += '<div class="rpt-card">' +
+          '<div class="rpt-card-label">' + name + ' · 出席 ' + (counts[name] || 0) + ' 堂</div>' +
+          '<div class="rpt-card-amount">NT$' + fmtMoney(report.totals[name] || 0) + '</div>' +
+          '</div>';
+      });
+      html += '</div>';
+
+      html += '<div class="rpt-footer">製表日期 ' + todayStr + '</div>';
+      area.innerHTML = html;
+    }
+
+    function applyReport(report) {
+      currentReport = report;
+      document.getElementById('monthPicker').value = report.yearMonth;
+      document.getElementById('reportMonthPicker').value = report.yearMonth;
+      renderHistory(report);
+      renderReport(report);
+    }
+
+    function loadMonth(yearMonth) {
+      api.getMonthReport(yearMonth)
+        .then(applyReport)
+        .catch(function (err) { alert(err.message || String(err)); });
+    }
+
+    /* ===== 事件 ===== */
+    document.querySelectorAll('.tabs .tab').forEach(function (tab) {
+      tab.addEventListener('click', function () {
+        document.querySelectorAll('.tabs .tab').forEach(function (t) { t.classList.remove('active'); });
+        document.querySelectorAll('.tab-page').forEach(function (p) { p.classList.remove('active'); });
+        tab.classList.add('active');
+        document.getElementById(tab.dataset.page).classList.add('active');
+      });
+    });
+
+    document.querySelectorAll('.duration-group .pill').forEach(function (pill) {
+      pill.addEventListener('click', function () {
+        document.querySelectorAll('.duration-group .pill').forEach(function (p) { p.classList.remove('selected'); });
+        pill.classList.add('selected');
+        selectedDuration = pill.dataset.duration;
+        updateCostNote();
+      });
+    });
+
+    document.getElementById('submitBtn').addEventListener('click', function () {
+      const msg = document.getElementById('submitMsg');
+      msg.className = 'msg';
+      msg.textContent = '';
+      const dateStr = document.getElementById('sessionDate').value;
+      if (!dateStr) { msg.className = 'msg error'; msg.textContent = '請選擇日期'; return; }
+      if (!selectedDuration) { msg.className = 'msg error'; msg.textContent = '請選擇課程長度'; return; }
+      if (selectedAthletes.size === 0) { msg.className = 'msg error'; msg.textContent = '請至少選擇一位選手'; return; }
+
+      const absences = {};
+      allAthletes.forEach(function (name) {
+        if (!selectedAthletes.has(name)) {
+          const reason = (absenceReasons[name] || '').trim();
+          if (reason) absences[name] = reason;
+        }
+      });
+
+      const btn = document.getElementById('submitBtn');
+      btn.disabled = true;
+      api.recordSession(dateStr, selectedDuration, Array.from(selectedAthletes), absences)
+        .then(function (report) {
+          btn.disabled = false;
+          msg.className = 'msg ok';
+          msg.textContent = '已記錄';
+          document.getElementById('monthPicker').value = dateStr.substring(0, 7);
+          applyReport(report);
+          selectedAthletes.clear();
+          absenceReasons = {};
+          document.querySelectorAll('.athlete-group .pill').forEach(function (p) { p.classList.remove('selected'); });
+          updateCostNote();
+          renderAbsenceInputs();
+        })
+        .catch(function (err) {
+          btn.disabled = false;
+          msg.className = 'msg error';
+          msg.textContent = err.message || String(err);
+        });
+    });
+
+    document.getElementById('addAthleteBtn').addEventListener('click', function () {
+      const input = document.getElementById('newAthleteName');
+      const msg = document.getElementById('addMsg');
+      const name = input.value.trim();
+      msg.className = 'msg';
+      msg.textContent = '';
+      if (!name) { msg.className = 'msg error'; msg.textContent = '請輸入姓名'; return; }
+      api.addAthlete(name)
+        .then(function (athletes) {
+          msg.className = 'msg ok';
+          msg.textContent = name + ' 已新增';
+          input.value = '';
+          renderAthletePills(athletes);
+        })
+        .catch(function (err) {
+          msg.className = 'msg error';
+          msg.textContent = err.message || String(err);
+        });
+    });
+
+    document.getElementById('monthPicker').addEventListener('change', function () {
+      if (this.value) loadMonth(this.value);
+    });
+
+    document.getElementById('reportMonthPicker').addEventListener('change', function () {
+      if (this.value) loadMonth(this.value);
+    });
+
+    document.getElementById('downloadImgBtn').addEventListener('click', function () {
+      const msg = document.getElementById('reportMsg');
+      if (!currentReport || currentReport.sessions.length === 0) {
+        msg.className = 'msg error';
+        msg.textContent = '這個月沒有紀錄可以匯出';
+        return;
+      }
+      msg.className = 'msg';
+      msg.textContent = '產生圖片中...';
+      html2canvas(document.getElementById('reportArea'), { scale: 2, backgroundColor: '#ffffff' })
+        .then(function (canvas) {
+          const link = document.createElement('a');
+          link.download = '松山家商_' + currentReport.yearMonth + '_肌力訓練費用表.png';
+          link.href = canvas.toDataURL('image/png');
+          link.click();
+          msg.className = 'msg ok';
+          msg.textContent = '圖片已下載';
+        })
+        .catch(function (err) {
+          msg.className = 'msg error';
+          msg.textContent = '產生圖片失敗：' + err;
+        });
+    });
+
+    /* ===== 初始化 ===== */
+    if (IS_LOCAL) {
+      document.getElementById('localNote').style.display = 'block';
+    }
+    renderAthletePills(DEFAULT_ATHLETES);
+    const t = todayParts();
+    document.getElementById('sessionDate').value = t.date;
+    document.getElementById('monthPicker').value = t.yearMonth;
+    document.getElementById('reportMonthPicker').value = t.yearMonth;
+
+    api.getInitData()
+      .then(function (data) {
+        renderAthletePills(data.athletes);
+        document.getElementById('sessionDate').value = data.today;
+        document.getElementById('monthPicker').value = data.report.yearMonth;
+        applyReport(data.report);
+      })
+      .catch(function (err) {
+        alert('載入資料失敗：' + (err.message || String(err)));
+      });
+  </script>
+</body>
+</html>
